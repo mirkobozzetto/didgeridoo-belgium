@@ -1,4 +1,5 @@
 import { buildNewsletterHtml, sendCampaign } from './newsletter'
+import { runBrevoBackup } from './brevo-sync'
 
 const POCKETBASE_URL = process.env.POCKETBASE_URL ?? 'http://localhost:8090'
 // Origine publique du site pour les liens dans les e-mails (pas de requête HTTP
@@ -137,6 +138,13 @@ async function tick(): Promise<void> {
   } catch (err) {
     console.error('Cron échoué:', err)
   }
+
+  // Jamais bloquant pour les e-mails : la photo Brevo peut rater un jour.
+  try {
+    await runBrevoBackup()
+  } catch (err) {
+    console.error('Backup Brevo échoué:', err)
+  }
 }
 
 export function startCron(): void {
@@ -144,10 +152,11 @@ export function startCron(): void {
   console.log(`Cron e-mails actif (${CRON_HOUR}h ${TZ})`)
 }
 
-// Déclenchement manuel : bun run src/cron.ts reminders|digest
+// Déclenchement manuel : bun run src/cron.ts reminders|digest|brevo-backup
 if (import.meta.main) {
   const job = process.argv[2]
   if (job === 'reminders') await runReminders()
   else if (job === 'digest') await runDigest()
-  else console.error('Usage: bun run src/cron.ts reminders|digest')
+  else if (job === 'brevo-backup') await runBrevoBackup()
+  else console.error('Usage: bun run src/cron.ts reminders|digest|brevo-backup')
 }
