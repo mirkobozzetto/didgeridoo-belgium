@@ -458,6 +458,8 @@ const jsonLd = JSON.stringify([
   </script>
 
   <script>
+    import { stripHtml } from '../lib/sanitize'
+
     type Session = { date: string; start: string; end: string | null }
 
     type EventRecord = {
@@ -473,15 +475,6 @@ const jsonLd = JSON.stringify([
     }
 
     const API_BASE = (import.meta.env.PUBLIC_API_BASE ?? '').replace(/\/$/, '')
-
-    function stripHtml(s: string): string {
-      return s
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/\s+/g, ' ')
-        .trim()
-    }
 
     const CATEGORIES: Record<string, string> = {
       stage: 'Stage',

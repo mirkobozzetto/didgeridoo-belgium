@@ -70,7 +70,7 @@ import { menuItem } from '../lib/menu-styles'
 
         <div
           id="description"
-          class="pretty mt-6 text-[15px] leading-[1.75] text-stone-700"
+          class="rich-text pretty mt-6 text-[15px] leading-[1.75] text-stone-700"
         >
         </div>
 
@@ -205,6 +205,8 @@ import { menuItem } from '../lib/menu-styles'
   </PageShell>
 
   <script>
+    import { sanitize } from '../lib/sanitize'
+
     type Session = { date: string; start: string; end: string | null }
 
     type EventRecord = {
@@ -286,58 +288,6 @@ import { menuItem } from '../lib/menu-styles'
       return `${start} → ${endFmt.format(end)}`
     }
 
-    // Insère la description en ne gardant qu'un balisage de mise en forme simple.
-    function renderDescription(container: HTMLElement, html: string) {
-      const allowed = new Set([
-        'P',
-        'BR',
-        'STRONG',
-        'B',
-        'EM',
-        'I',
-        'UL',
-        'OL',
-        'LI',
-        'A',
-      ])
-      const parsed = new DOMParser().parseFromString(html, 'text/html')
-
-      function clean(node: Node): Node | null {
-        if (node.nodeType === Node.TEXT_NODE) return node.cloneNode()
-        if (node.nodeType !== Node.ELEMENT_NODE) return null
-        const el = node as Element
-        if (!allowed.has(el.tagName)) {
-          const frag = document.createDocumentFragment()
-          for (const child of Array.from(el.childNodes)) {
-            const c = clean(child)
-            if (c) frag.appendChild(c)
-          }
-          return frag
-        }
-        const out = document.createElement(el.tagName.toLowerCase())
-        if (el.tagName === 'A') {
-          const href = el.getAttribute('href') ?? ''
-          if (/^https?:\/\//i.test(href)) {
-            out.setAttribute('href', href)
-            out.setAttribute('target', '_blank')
-            out.setAttribute('rel', 'noopener')
-            out.className = 'text-brand-600 underline'
-          }
-        }
-        for (const child of Array.from(el.childNodes)) {
-          const c = clean(child)
-          if (c) out.appendChild(c)
-        }
-        return out
-      }
-
-      container.replaceChildren()
-      for (const child of Array.from(parsed.body.childNodes)) {
-        const c = clean(child)
-        if (c) container.appendChild(c)
-      }
-    }
-
     function render(ev: EventRecord) {
       loadingEl.hidden = true
 
@@ -379,10 +329,8 @@ import { menuItem } from '../lib/menu-styles'
       }
 
       if (ev.description) {
-        renderDescription(
-          document.getElementById('description') as HTMLElement,
-          ev.description,
-        )
+        ;(document.getElementById('description') as HTMLElement).innerHTML =
+          sanitize(ev.description)
       }
 
       if (ev.price) {

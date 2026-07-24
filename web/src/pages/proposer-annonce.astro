@@ -81,6 +81,8 @@ import { btn } from '../lib/button-styles'
             hidden
             class="mt-1.5 block text-[12px] text-stone-400"></span>
         </label>
+        <div data-photos-preview hidden class="-mt-2 flex flex-wrap gap-2">
+        </div>
 
         <div class="grid gap-5 sm:grid-cols-2">
           <label class="field block pb-2">
@@ -140,6 +142,8 @@ import { btn } from '../lib/button-styles'
   <script>
     import { pb, getAuth, getAnyAuth } from '../lib/pb'
     import { sanitize } from '../lib/sanitize'
+    import { getDescriptionEditor } from '../lib/rich-text-editor'
+    import { initFilePreview } from '../lib/file-preview'
 
     // Compte organisateur OU session admin : les deux peuvent proposer.
     const authorAuth = getAuth()
@@ -165,9 +169,13 @@ import { btn } from '../lib/button-styles'
     const button = form.querySelector(
       'button[type="submit"]',
     ) as HTMLButtonElement
-    const editor = document.getElementById(
-      'description-editor',
-    ) as HTMLDivElement
+
+    const photosInput = form.elements.namedItem('photos') as HTMLInputElement
+    const photosPreview = document.querySelector(
+      '[data-photos-preview]',
+    ) as HTMLElement | null
+    if (photosInput && photosPreview)
+      initFilePreview(photosInput, photosPreview, { max: 3 })
 
     function showError(msg: string) {
       errorEl.hidden = false
@@ -211,7 +219,7 @@ import { btn } from '../lib/button-styles'
         set('category', rec.category)
         set('price', rec.price)
         set('contact_email', rec.contact_email)
-        editor.innerHTML = sanitize(rec.description ?? '')
+        getDescriptionEditor()?.setHTML(sanitize(rec.description ?? ''))
         if (rec.photos?.length) {
           currentPhotos.hidden = false
           currentPhotos.textContent =
@@ -229,13 +237,14 @@ import { btn } from '../lib/button-styles'
       const data = new FormData(form)
       if (String(data.get('website') ?? '')) return
 
+      const rte = getDescriptionEditor()
       const title = String(data.get('title') ?? '').trim()
       const category = String(data.get('category') ?? '')
       const contactEmail = String(data.get('contact_email') ?? '').trim()
-      const description = editor.innerText.trim()
+      const descriptionEmpty = !rte || rte.isEmpty()
       const photos = (data.getAll('photos') as File[]).filter((f) => f.size > 0)
 
-      if (!title || !category || !description || !contactEmail) {
+      if (!title || !category || descriptionEmpty || !contactEmail) {
         showError(
           'Titre, catégorie, description et e-mail de contact sont obligatoires.',
         )
@@ -259,7 +268,7 @@ import { btn } from '../lib/button-styles'
       const payload = new FormData()
       payload.set('title', title)
       payload.set('category', category)
-      payload.set('description', sanitize(editor.innerHTML))
+      payload.set('description', sanitize(rte?.getHTML() ?? ''))
       payload.set('price', String(data.get('price') ?? '').trim())
       payload.set('contact_email', contactEmail)
       payload.set('status', 'pending')

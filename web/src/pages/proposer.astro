@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro'
 import PageShell from '../layouts/PageShell.astro'
+import RichTextEditor from '../components/proposer/RichTextEditor.astro'
 import { btn } from '../lib/button-styles'
 ---
 
@@ -95,70 +96,7 @@ import { btn } from '../lib/button-styles'
           />
         </label>
 
-        <div class="block pb-2">
-          <span
-            class="block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-stone-400"
-            >Description <span class="text-brand-500">*</span></span
-          >
-          <div
-            class="mt-1.5 overflow-hidden rounded-xl border border-stone-200 transition-colors focus-within:border-brand-600"
-          >
-            <div
-              role="toolbar"
-              aria-label="Mise en forme"
-              class="flex flex-wrap items-center gap-0.5 border-b border-stone-200 bg-stone-50 px-2 py-1.5"
-            >
-              <button type="button" data-cmd="bold" class="rte-btn font-bold"
-                >Gras</button
-              >
-              <button type="button" data-cmd="italic" class="rte-btn italic"
-                >Italique</button
-              >
-              <button
-                type="button"
-                data-cmd="insertUnorderedList"
-                class="rte-btn">Liste</button
-              >
-              <button type="button" data-link class="rte-btn">Lien</button>
-              <button type="button" data-cmd="removeFormat" class="rte-btn"
-                >Effacer le format</button
-              >
-            </div>
-            <div
-              id="link-row"
-              hidden
-              class="flex items-center gap-2 border-b border-stone-200 bg-white px-2.5 py-2"
-            >
-              <input
-                id="link-url"
-                type="url"
-                placeholder="https://..."
-                class="min-w-0 flex-1 bg-transparent text-[13px] text-stone-900 placeholder-stone-300 focus:outline-none"
-              />
-              <button
-                type="button"
-                id="link-apply"
-                class="shrink-0 rounded-full bg-brand-100 px-3 py-1 text-[12px] font-semibold text-brand-700 transition hover:bg-brand-200"
-                >Ajouter</button
-              >
-              <button
-                type="button"
-                id="link-cancel"
-                class="shrink-0 rounded-full px-2 py-1 text-[12px] font-medium text-stone-400 transition hover:text-stone-600"
-                >Annuler</button
-              >
-            </div>
-            <div
-              id="description-editor"
-              contenteditable="true"
-              role="textbox"
-              aria-multiline="true"
-              data-placeholder="Programme, ambiance, public visé, ce qu'il faut apporter..."
-              class="rte-editor min-h-32 w-full bg-white px-3.5 py-3 text-[15px] leading-relaxed text-stone-900 focus:outline-none"
-            >
-            </div>
-          </div>
-        </div>
+        <RichTextEditor />
 
         <label class="block">
           <span
@@ -178,6 +116,8 @@ import { btn } from '../lib/button-styles'
             hidden
             class="mt-1.5 block text-[12px] text-stone-400"></span>
         </label>
+        <div data-poster-preview hidden class="-mt-2 flex flex-wrap gap-2">
+        </div>
 
         <div class="grid gap-5 sm:grid-cols-2">
           <label class="field block pb-2">
@@ -350,6 +290,9 @@ import { btn } from '../lib/button-styles'
   <script>
     import 'cally'
     import { pb, getAuth, getAnyAuth, slugify, toPbDate } from '../lib/pb'
+    import { sanitize } from '../lib/sanitize'
+    import { getDescriptionEditor } from '../lib/rich-text-editor'
+    import { initFilePreview } from '../lib/file-preview'
 
     // Compte organisateur OU session admin : les deux peuvent proposer.
     const organizerAuth = getAuth()
@@ -374,122 +317,13 @@ import { btn } from '../lib/button-styles'
     const button = form.querySelector(
       'button[type="submit"]',
     ) as HTMLButtonElement
-    const editor = document.getElementById(
-      'description-editor',
-    ) as HTMLDivElement
-    const linkRow = document.getElementById('link-row') as HTMLDivElement
-    const linkUrl = document.getElementById('link-url') as HTMLInputElement
 
-    const ALLOWED_TAGS = new Set([
-      'P',
-      'BR',
-      'B',
-      'STRONG',
-      'I',
-      'EM',
-      'UL',
-      'OL',
-      'LI',
-      'A',
-    ])
-
-    function sanitize(html: string): string {
-      const doc = new DOMParser().parseFromString(html, 'text/html')
-      const walk = (node: Element) => {
-        for (const el of Array.from(node.children)) {
-          walk(el)
-          if (!ALLOWED_TAGS.has(el.tagName)) {
-            el.replaceWith(...Array.from(el.childNodes))
-            continue
-          }
-          const href = el.tagName === 'A' ? (el.getAttribute('href') ?? '') : ''
-          for (const attr of Array.from(el.attributes))
-            el.removeAttribute(attr.name)
-          if (el.tagName === 'A' && /^https?:\/\//i.test(href)) {
-            el.setAttribute('href', href)
-            el.setAttribute('rel', 'noopener')
-            el.setAttribute('target', '_blank')
-          }
-        }
-      }
-      walk(doc.body)
-      return doc.body.innerHTML
-    }
-
-    let savedRange: Range | null = null
-
-    document.execCommand('defaultParagraphSeparator', false, 'p')
-
-    function exec(cmd: string, value?: string) {
-      // sans focus préalable, execCommand (Liste notamment) ne fait rien
-      if (!editor.contains(document.getSelection()?.anchorNode ?? null)) {
-        editor.focus()
-      }
-      document.execCommand(cmd, false, value)
-      editor.focus()
-    }
-
-    for (const btn of Array.from(
-      document.querySelectorAll<HTMLButtonElement>('.rte-btn'),
-    )) {
-      btn.addEventListener('mousedown', (e) => e.preventDefault())
-    }
-
-    for (const btn of Array.from(
-      document.querySelectorAll<HTMLButtonElement>('[data-cmd]'),
-    )) {
-      btn.addEventListener('click', () => exec(btn.dataset.cmd as string))
-    }
-
-    const linkToggle = form.querySelector('[data-link]') as HTMLButtonElement
-    const linkApply = document.getElementById('link-apply') as HTMLButtonElement
-    const linkCancel = document.getElementById(
-      'link-cancel',
-    ) as HTMLButtonElement
-
-    function closeLinkRow() {
-      linkRow.hidden = true
-      linkUrl.value = ''
-      savedRange = null
-    }
-
-    linkToggle.addEventListener('click', () => {
-      const sel = window.getSelection()
-      savedRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null
-      linkRow.hidden = false
-      linkUrl.focus()
-    })
-
-    linkApply.addEventListener('click', () => {
-      const url = linkUrl.value.trim()
-      if (!/^https?:\/\//i.test(url)) {
-        linkUrl.focus()
-        return
-      }
-      editor.focus()
-      if (savedRange) {
-        const sel = window.getSelection()
-        sel?.removeAllRanges()
-        sel?.addRange(savedRange)
-      }
-      if (savedRange && savedRange.collapsed) {
-        const a = document.createElement('a')
-        a.href = url
-        a.textContent = url
-        savedRange.insertNode(a)
-        const sel = window.getSelection()
-        const after = document.createRange()
-        after.setStartAfter(a)
-        after.collapse(true)
-        sel?.removeAllRanges()
-        sel?.addRange(after)
-      } else {
-        exec('createLink', url)
-      }
-      closeLinkRow()
-    })
-
-    linkCancel.addEventListener('click', closeLinkRow)
+    const posterInput = form.elements.namedItem('poster') as HTMLInputElement
+    const posterPreview = document.querySelector(
+      '[data-poster-preview]',
+    ) as HTMLElement | null
+    if (posterInput && posterPreview)
+      initFilePreview(posterInput, posterPreview)
 
     interface Session {
       date: string
@@ -735,7 +569,7 @@ import { btn } from '../lib/button-styles'
         for (const s of sessions) addSessionRow(s)
         if (sessionsList.children.length === 0) addSessionRow()
 
-        editor.innerHTML = sanitize(rec.description ?? '')
+        getDescriptionEditor()?.setHTML(sanitize(rec.description ?? ''))
         set('price', rec.price)
         set('contact', rec.contact)
         set('registration_url', rec.registration_url)
@@ -756,13 +590,14 @@ import { btn } from '../lib/button-styles'
       const data = new FormData(form)
       if (String(data.get('website') ?? '')) return
 
+      const rte = getDescriptionEditor()
       const title = String(data.get('title') ?? '').trim()
       const category = String(data.get('category') ?? '')
       const location = String(data.get('location') ?? '').trim()
-      const description = editor.innerText.trim()
+      const descriptionEmpty = !rte || rte.isEmpty()
       const poster = data.get('poster') as File | null
 
-      if (!title || !category || !location || !description) {
+      if (!title || !category || !location || descriptionEmpty) {
         showError('Titre, catégorie, lieu et description sont obligatoires.')
         return
       }
@@ -816,7 +651,7 @@ import { btn } from '../lib/button-styles'
       payload.set('end', last.end ? toPbDate(`${last.date}T${last.end}`) : '')
       payload.set('sessions', JSON.stringify(sessions))
       payload.set('location', location)
-      payload.set('description', sanitize(editor.innerHTML))
+      payload.set('description', sanitize(rte?.getHTML() ?? ''))
       payload.set('price', String(data.get('price') ?? '').trim())
       payload.set('contact', String(data.get('contact') ?? '').trim())
       payload.set(
@@ -866,41 +701,6 @@ import { btn } from '../lib/button-styles'
       width: 1px;
       height: 1px;
       overflow: hidden;
-    }
-
-    .rte-btn {
-      border-radius: 9999px;
-      padding: 0.25rem 0.5rem;
-      font-size: 12px;
-      color: rgb(87 83 78);
-      transition:
-        background-color 0.15s,
-        color 0.15s;
-    }
-    .rte-btn:hover {
-      background-color: rgb(231 229 228);
-      color: rgb(28 25 23);
-    }
-
-    .rte-editor:empty::before {
-      content: attr(data-placeholder);
-      color: #d6d3d1;
-      pointer-events: none;
-    }
-    .rte-editor ul {
-      list-style: disc;
-      padding-left: 1.25rem;
-    }
-    .rte-editor ol {
-      list-style: decimal;
-      padding-left: 1.25rem;
-    }
-    .rte-editor a {
-      color: var(--color-brand-600);
-      text-decoration: underline;
-    }
-    .rte-editor p {
-      margin: 0 0 0.5rem;
     }
   </style>
 

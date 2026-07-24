@@ -8,7 +8,8 @@ Live at **https://didgeridoo.top**, deployed with Dokploy.
 
 - **Frontend**: Astro (static) + Tailwind CSS v4 - `web/`
 - **Backend**: Hono on Bun - `server/`
-- **Data**: PocketBase (organizer accounts, events, uploads)
+- **Data**: PocketBase (organizer accounts, events, uploads, inline
+  editor images)
 - **Emails**: Brevo (contact list + newsletter campaigns) and PocketBase
   SMTP (account verification + password reset)
 - **Deployment**: Docker Compose (app + PocketBase + backup) on Dokploy
@@ -44,6 +45,29 @@ through an SSH tunnel.
   (`/admin/newsletter`, event blocks + preview + Brevo campaign send).
 - Single login: an identity present in both `users` and `_superusers`
   wears both hats (Admin badge).
+
+### Rich text editor
+
+Event and annonce descriptions use a TipTap-based editor
+(`web/src/lib/rich-text-editor.ts` + `components/proposer/RichTextEditor.astro`),
+skinned to the design system and shared by both forms:
+
+- Headings, bold/italic, a curated text-color and highlight palette,
+  alignment, bullet/numbered lists, quote, code, special characters, and
+  links that open in a new tab (`rel="noopener nofollow"`).
+- Inline **image upload** via button, paste, or drag-and-drop. Images are
+  resized and re-encoded to WebP client-side (max 1280px, ~100-250 KB) and
+  stored in the auth-gated `editor_images` collection
+  (`pb_migrations/1784580000_*.js`). Max 6 images per description.
+- Edit / Preview toggle renders the exact published output; the editor and
+  every display surface share the single `.rich-text` stylesheet.
+- HTML is sanitized on every render (`web/src/lib/sanitize.ts`, an
+  allowlist limited to the curated colors and to same-origin images). This
+  is the primary XSS defense: PocketBase's `editor` field is not sanitized
+  server-side, so `pb_hooks/{events,annonces}.pb.js` additionally reject
+  executable tags on write.
+- Poster and photo file inputs show a thumbnail preview with a remove
+  button (`web/src/lib/file-preview.ts`).
 
 ## Account security
 

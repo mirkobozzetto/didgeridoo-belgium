@@ -172,7 +172,7 @@ export function pendingCard(
   if (ev.description) {
     const desc = document.createElement('div')
     desc.className =
-      'rte-desc pretty text-[13.5px] leading-relaxed text-stone-600'
+      'rich-text pretty text-[13.5px] leading-relaxed text-stone-600'
     desc.innerHTML = sanitize(ev.description)
     body.appendChild(desc)
   }

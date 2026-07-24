@@ -54,7 +54,7 @@ import PageShell from '../layouts/PageShell.astro'
 
   <script>
     import { API_BASE } from '../lib/pb'
-    import { stripHtml } from '../lib/sanitize'
+    import { inlineExcerpt } from '../lib/sanitize'
     import {
       ANNONCE_CATEGORIES,
       annonceCategoryLabel,
@@ -112,12 +112,12 @@ import PageShell from '../layouts/PageShell.astro'
       title.textContent = ann.title
       body.appendChild(title)
 
-      const excerpt = ann.description ? stripHtml(ann.description) : ''
+      const excerpt = ann.description ? inlineExcerpt(ann.description) : ''
       if (excerpt) {
         const desc = document.createElement('p')
         desc.className =
           'line-clamp-2 text-[12.5px] leading-relaxed text-stone-500'
-        desc.textContent = excerpt
+        desc.innerHTML = excerpt
         body.appendChild(desc)
       }
 

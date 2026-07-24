@@ -124,6 +124,7 @@ import { pillSegmentCta, pillSep } from '../lib/pill-styles'
       pillSep,
     } from '../lib/pill-styles'
     import { initScrollHint } from '../lib/scroll-hint'
+    import { inlineExcerpt } from '../lib/sanitize'
 
     type Session = { date: string; start: string; end: string | null }
 
@@ -202,15 +203,6 @@ import { pillSegmentCta, pillSep } from '../lib/pill-styles'
       return new Date(raw.replace(' ', 'T'))
     }
 
-    function stripHtml(s: string): string {
-      return s
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/\s+/g, ' ')
-        .trim()
-    }
-
     function posterUrl(ev: EventRecord): string | null {
       if (!ev.poster) return null
       return `${API_BASE}/pb/api/files/events/${ev.id}/${ev.poster}`
@@ -266,12 +258,12 @@ import { pillSegmentCta, pillSep } from '../lib/pill-styles'
 
       body.appendChild(title)
 
-      const excerpt = ev.description ? stripHtml(ev.description) : ''
+      const excerpt = ev.description ? inlineExcerpt(ev.description) : ''
       if (excerpt) {
         const desc = document.createElement('p')
         desc.className =
           'mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-stone-500'
-        desc.textContent = excerpt
+        desc.innerHTML = excerpt
         body.appendChild(desc)
       }
 
