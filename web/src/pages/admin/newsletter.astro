@@ -7,7 +7,7 @@ import NewsletterEditor from '../../components/admin/NewsletterEditor.astro'
 ---
 
 <Layout title="Newsletter - Administration">
-  <PageShell width="3xl" nav active="newsletter">
+  <PageShell nav active="newsletter">
     <AdminHeader title="Newsletter" active="newsletter" />
     <AdminLoginForm />
     <NewsletterEditor />
@@ -16,6 +16,8 @@ import NewsletterEditor from '../../components/admin/NewsletterEditor.astro'
   <script>
     import { API_BASE, fromPbDate } from '../../lib/pb'
     import { initAdminSession } from '../../lib/admin-session'
+    import { getDescriptionEditor } from '../../lib/rich-text-editor'
+    import { sanitize } from '../../lib/sanitize'
 
     const editor = document.getElementById('editor') as HTMLDivElement
     const eventsState = document.getElementById(
@@ -26,6 +28,8 @@ import NewsletterEditor from '../../components/admin/NewsletterEditor.astro'
       'preview-btn',
     ) as HTMLButtonElement
     const sendBtn = document.getElementById('send-btn') as HTMLButtonElement
+    const testBtn = document.getElementById('test-btn') as HTMLButtonElement
+    const testEmail = document.getElementById('test-email') as HTMLInputElement
     const feedback = document.getElementById('feedback') as HTMLParagraphElement
     const previewWrap = document.getElementById(
       'preview-wrap',
@@ -94,11 +98,13 @@ import NewsletterEditor from '../../components/admin/NewsletterEditor.astro'
     }
 
     function payload() {
+      const rte = getDescriptionEditor()
       return {
         subject: (
           document.getElementById('subject') as HTMLInputElement
         ).value.trim(),
-        intro: (document.getElementById('intro') as HTMLTextAreaElement).value,
+        // L'intro part en HTML riche ; le serveur la repasse en styles inline.
+        intro: rte && !rte.isEmpty() ? sanitize(rte.getHTML()) : '',
         eventIds: selectedIds(),
       }
     }
@@ -131,6 +137,44 @@ import NewsletterEditor from '../../components/admin/NewsletterEditor.astro'
         setFeedback('Aperçu impossible. Réessaie.', false)
       } finally {
         previewBtn.disabled = false
+      }
+    })
+
+    testBtn.addEventListener('click', async () => {
+      const token = session.getToken()
+      if (!token) return
+      const data = payload()
+      const email = testEmail.value.trim()
+      if (!data.subject) {
+        setFeedback('Renseigne un sujet avant le test.', false)
+        return
+      }
+      if (!email) {
+        setFeedback('Renseigne une adresse de test.', false)
+        return
+      }
+      feedback.hidden = true
+      testBtn.disabled = true
+      try {
+        const res = await fetch(`${API_BASE}/api/newsletter/test`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: token },
+          body: JSON.stringify({ ...data, email }),
+        })
+        if (res.status === 401) return void session.handleExpired()
+        const json = (await res.json()) as { ok?: boolean; error?: string }
+        if (json.ok) {
+          setFeedback(`E-mail de test envoyé à ${email}.`, true)
+        } else {
+          setFeedback(
+            `Test refusé par Brevo : ${json.error ?? 'erreur inconnue'}`,
+            false,
+          )
+        }
+      } catch {
+        setFeedback('Envoi du test impossible. Réessaie.', false)
+      } finally {
+        testBtn.disabled = false
       }
     })
 

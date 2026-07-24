@@ -75,7 +75,7 @@ export async function runReminders(): Promise<void> {
   const events = await fetchEventsBetween(from, to)
 
   for (const ev of events) {
-    const html = buildNewsletterHtml(
+    const html = await buildNewsletterHtml(
       "C'est dans 2 jours ! Petit rappel pour ne pas le manquer.",
       [ev],
       SITE_ORIGIN,
@@ -99,7 +99,7 @@ export async function runDigest(): Promise<void> {
   if (!events.length) return
 
   const label = monthFmt.format(from)
-  const html = buildNewsletterHtml(
+  const html = await buildNewsletterHtml(
     `Voici les événements didgeridoo de ${label} en Belgique.`,
     events,
     SITE_ORIGIN,

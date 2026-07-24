@@ -11,6 +11,10 @@ services:
     environment:
       BREVO_API_KEY: ${BREVO_API_KEY}
       BREVO_LIST_ID: ${BREVO_LIST_ID}
+      # Expéditeur des campagnes : local doit refléter la prod, sinon Brevo
+      # refuse l'envoi (adresse non vérifiée).
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-didgeridoo@mirko.re}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-didgeridoo.top}
       WHATSAPP_INVITE_URL: ${WHATSAPP_INVITE_URL}
       POCKETBASE_URL: http://pocketbase:8090
       PORT: 3000

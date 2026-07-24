@@ -1,6 +1,7 @@
 ---
 // Markup de l'éditeur de newsletter. La logique vit dans le script de la page.
 import { btn } from '../../lib/button-styles'
+import RichTextEditor from '../proposer/RichTextEditor.astro'
 ---
 
 <div id="editor" hidden class="flex flex-col gap-6">
@@ -20,17 +21,12 @@ import { btn } from '../../lib/button-styles'
         placeholder="Les prochains rendez-vous didgeridoo"
       />
     </label>
-    <label class="flex flex-col">
-      <span
-        class="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-400"
-        >Introduction</span
-      >
-      <textarea
-        id="intro"
-        rows="5"
-        class="mt-1.5 rounded-xl border border-stone-200 bg-stone-50 p-3 text-[15px] leading-relaxed text-stone-900 outline-none focus:border-brand-400"
-        placeholder="Un mot pour la communauté…"></textarea>
-    </label>
+    <RichTextEditor
+      variant="email"
+      label="Introduction"
+      required={false}
+      placeholder="Un mot pour la communauté…"
+    />
   </div>
 
   <div class="rounded-2xl bg-white p-6 shadow-card ring-1 ring-stone-900/5">
@@ -43,6 +39,37 @@ import { btn } from '../../lib/button-styles'
       Chargement…
     </div>
     <ul id="events" class="mt-2 flex flex-col gap-2"></ul>
+  </div>
+
+  <div
+    class="flex flex-col gap-4 rounded-2xl bg-white p-6 shadow-card ring-1 ring-stone-900/5"
+  >
+    <p
+      class="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-400"
+    >
+      Envoi de contrôle
+    </p>
+    <p class="text-[13px] leading-relaxed text-stone-500">
+      Reçois l'e-mail exactement tel que la liste le recevra, avant de l'envoyer
+      à tout le monde.
+    </p>
+    <div class="flex flex-wrap items-end gap-3">
+      <label class="field flex min-w-56 flex-1 flex-col pb-2">
+        <span
+          class="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-400"
+          >Adresse de test</span
+        >
+        <input
+          id="test-email"
+          type="email"
+          class="mt-1 bg-transparent text-[15px] text-stone-900 outline-none"
+          placeholder="toi@exemple.be"
+        />
+      </label>
+      <button id="test-btn" type="button" class={btn('outline', 'md')}>
+        Envoyer un test
+      </button>
+    </div>
   </div>
 
   <div class="flex flex-wrap gap-3">

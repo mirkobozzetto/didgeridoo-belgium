@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
+import { introToEmail, type IntroFormat } from './rich-text-email'
 
 const BREVO_API_KEY = process.env.BREVO_API_KEY ?? ''
 const BREVO_LIST_ID = Number(process.env.BREVO_LIST_ID ?? '0')
+// Doit être une adresse vérifiée côté Brevo, sinon la campagne est refusée.
 const BREVO_SENDER_EMAIL =
-  process.env.BREVO_SENDER_EMAIL ?? 'contact@didgeridoo-belgium.be'
-const BREVO_SENDER_NAME = process.env.BREVO_SENDER_NAME ?? 'Didgeridoo Belgique'
+  process.env.BREVO_SENDER_EMAIL ?? 'didgeridoo@mirko.re'
+const BREVO_SENDER_NAME = process.env.BREVO_SENDER_NAME ?? 'didgeridoo.top'
 const POCKETBASE_URL = process.env.POCKETBASE_URL ?? 'http://localhost:8090'
 const BREVO_CAMPAIGNS_URL = 'https://api.brevo.com/v3/emailCampaigns'
 
@@ -50,6 +52,14 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
+// Sert à savoir si un HTML porte du contenu visible (hors balises).
+function stripTags(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .trim()
+}
+
 function requestOrigin(c: {
   req: { url: string; header: (n: string) => string | undefined }
 }): string {
@@ -92,13 +102,16 @@ function eventBlock(ev: EventRecord, origin: string): string {
   )
 }
 
-export function buildNewsletterHtml(
+export async function buildNewsletterHtml(
   intro: string,
   events: EventRecord[],
   origin: string,
-): string {
-  const introHtml = escapeHtml(intro).replace(/\r?\n/g, '<br />')
-  const introBlock = intro.trim()
+  introFormat: IntroFormat = 'text',
+): Promise<string> {
+  // On teste le HTML rendu, pas l'entrée : un « <p></p> » venu de l'éditeur
+  // est non vide en entrée mais ne doit pas produire un bloc à marges vide.
+  const introHtml = (await introToEmail(intro, introFormat, origin)).trim()
+  const introBlock = stripTags(introHtml)
     ? `<tr><td style="padding:0 0 28px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:${TEXT};">${introHtml}</td></tr>`
     : ''
   const blocks = events.map((ev) => eventBlock(ev, origin)).join('')
@@ -139,15 +152,16 @@ async function fetchPublishedEvents(ids: string[]): Promise<EventRecord[]> {
     .filter((ev): ev is EventRecord => Boolean(ev))
 }
 
-// Crée une campagne Brevo et l'envoie immédiatement à la liste.
-// Partagé entre l'envoi manuel (admin) et les crons (rappels, digest).
-export async function sendCampaign(
-  subject: string,
-  htmlContent: string,
-): Promise<
+type CampaignResult =
   | { ok: true; campaignId: number }
   | { ok: false; error: string; status: number }
-> {
+
+// Crée la campagne Brevo (brouillon). L'envoi réel — à la liste ou en test —
+// est déclenché ensuite sur cet identifiant.
+async function createCampaign(
+  subject: string,
+  htmlContent: string,
+): Promise<CampaignResult> {
   if (!BREVO_API_KEY || !BREVO_LIST_ID) {
     console.error('Config Brevo manquante (BREVO_API_KEY / BREVO_LIST_ID)')
     return { ok: false, error: 'server_misconfigured', status: 500 }
@@ -179,15 +193,28 @@ export async function sendCampaign(
   }
 
   const created = (await createRes.json()) as { id?: number }
-  const campaignId = created.id
-  if (!campaignId) {
+  if (!created.id) {
     return { ok: false, error: 'campaign_id_missing', status: 502 }
   }
+  return { ok: true, campaignId: created.id }
+}
 
-  const sendRes = await fetch(`${BREVO_CAMPAIGNS_URL}/${campaignId}/sendNow`, {
-    method: 'POST',
-    headers: { accept: 'application/json', 'api-key': BREVO_API_KEY },
-  })
+// Crée une campagne Brevo et l'envoie immédiatement à la liste.
+// Partagé entre l'envoi manuel (admin) et les crons (rappels, digest).
+export async function sendCampaign(
+  subject: string,
+  htmlContent: string,
+): Promise<CampaignResult> {
+  const created = await createCampaign(subject, htmlContent)
+  if (!created.ok) return created
+
+  const sendRes = await fetch(
+    `${BREVO_CAMPAIGNS_URL}/${created.campaignId}/sendNow`,
+    {
+      method: 'POST',
+      headers: { accept: 'application/json', 'api-key': BREVO_API_KEY },
+    },
+  )
 
   if (!sendRes.ok) {
     const detail = await sendRes.text()
@@ -195,10 +222,47 @@ export async function sendCampaign(
     return { ok: false, error: detail, status: 502 }
   }
 
-  return { ok: true, campaignId }
+  return { ok: true, campaignId: created.campaignId }
 }
 
-type Payload = { subject?: string; intro?: string; eventIds?: unknown }
+// Envoi de contrôle vers une seule adresse : la campagne reste en brouillon
+// chez Brevo, la liste n'est jamais touchée.
+export async function sendCampaignTest(
+  subject: string,
+  htmlContent: string,
+  email: string,
+): Promise<CampaignResult> {
+  const created = await createCampaign(subject, htmlContent)
+  if (!created.ok) return created
+
+  const testRes = await fetch(
+    `${BREVO_CAMPAIGNS_URL}/${created.campaignId}/sendTest`,
+    {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': BREVO_API_KEY,
+      },
+      body: JSON.stringify({ emailTo: [email] }),
+    },
+  )
+
+  if (!testRes.ok) {
+    const detail = await testRes.text()
+    console.error('Envoi test Brevo échoué:', testRes.status, detail)
+    return { ok: false, error: detail, status: 502 }
+  }
+
+  return { ok: true, campaignId: created.campaignId }
+}
+
+type Payload = {
+  subject?: string
+  intro?: string
+  eventIds?: unknown
+  email?: string
+}
 
 function readPayload(body: Payload): {
   subject: string
@@ -241,8 +305,53 @@ newsletter.post('/preview', async (c) => {
   }
   const { intro, ids } = readPayload(body)
   const events = await fetchPublishedEvents(ids)
-  const html = buildNewsletterHtml(intro, events, requestOrigin(c))
+  const html = await buildNewsletterHtml(
+    intro,
+    events,
+    requestOrigin(c),
+    'html',
+  )
   return c.html(html)
+})
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+// Envoi de contrôle avant d'arroser la liste : même rendu, un seul destinataire.
+newsletter.post('/test', async (c) => {
+  let body: Payload
+  try {
+    body = await c.req.json()
+  } catch {
+    return c.json({ ok: false, error: 'invalid_json' }, 400)
+  }
+  const { subject, intro, ids } = readPayload(body)
+  const email = (body.email ?? '').trim()
+  if (!subject) return c.json({ ok: false, error: 'subject_required' }, 400)
+  if (!EMAIL_RE.test(email)) {
+    return c.json({ ok: false, error: 'email_invalid' }, 400)
+  }
+
+  const events = await fetchPublishedEvents(ids)
+  const htmlContent = await buildNewsletterHtml(
+    intro,
+    events,
+    requestOrigin(c),
+    'html',
+  )
+
+  try {
+    const result = await sendCampaignTest(subject, htmlContent, email)
+    if (!result.ok) {
+      return c.json(
+        { ok: false, error: result.error },
+        result.status as 500 | 502,
+      )
+    }
+    return c.json({ ok: true, campaignId: result.campaignId })
+  } catch (err) {
+    console.error('Envoi test Brevo échoué:', err)
+    return c.json({ ok: false, error: 'network_error' }, 502)
+  }
 })
 
 newsletter.post('/send', async (c) => {
@@ -256,7 +365,12 @@ newsletter.post('/send', async (c) => {
   if (!subject) return c.json({ ok: false, error: 'subject_required' }, 400)
 
   const events = await fetchPublishedEvents(ids)
-  const htmlContent = buildNewsletterHtml(intro, events, requestOrigin(c))
+  const htmlContent = await buildNewsletterHtml(
+    intro,
+    events,
+    requestOrigin(c),
+    'html',
+  )
 
   try {
     const result = await sendCampaign(subject, htmlContent)

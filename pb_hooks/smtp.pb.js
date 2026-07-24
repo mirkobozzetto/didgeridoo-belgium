@@ -5,9 +5,11 @@ onBootstrap((e) => {
   e.next()
 
   const settings = e.app.settings()
-  settings.meta.appName = "Didgeridoo Belgique"
+  // Le nom de marque est le domaine : c'est ce que porte le lockup du site,
+  // et c'est ce qui doit s'afficher dans la boîte de réception.
+  settings.meta.appName = "didgeridoo.top"
   settings.meta.appURL = $os.getenv("APP_URL") || "https://didgeridoo.top"
-  settings.meta.senderName = "Didgeridoo Belgique"
+  settings.meta.senderName = "didgeridoo.top"
   settings.meta.senderAddress =
     $os.getenv("SMTP_SENDER") || "didgeridoo@mirko.re"
 

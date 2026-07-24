@@ -42,7 +42,8 @@ through an SSH tunnel.
   fixes (`/mes-propositions`), password reset (`/reinitialiser`).
 - **Admin** (PocketBase superuser): moderation (`/admin`,
   approve/reject with a required reason), newsletter
-  (`/admin/newsletter`, event blocks + preview + Brevo campaign send).
+  (`/admin/newsletter`, rich-text intro + event blocks + preview + a
+  single-recipient test send before the campaign goes to the list).
 - Single login: an identity present in both `users` and `_superusers`
   wears both hats (Admin badge).
 
@@ -69,6 +70,26 @@ skinned to the design system and shared by both forms:
 - Poster and photo file inputs show a thumbnail preview with a remove
   button (`web/src/lib/file-preview.ts`).
 
+The same editor writes the **newsletter intro** (`variant="email"`, which
+only drops the code block). Since email clients ignore stylesheets,
+`server/src/rich-text-email.ts` re-emits that HTML with inline styles using
+Bun's native `HTMLRewriter` — a real parser, no added dependency. It keeps a
+strict allowlist, rewrites relative image URLs to absolute ones (a relative
+`src` is invisible in an email) and pins their width, and never drops text:
+tags outside the allowlist are unwrapped, only executable ones are removed
+with their content. Plain-text intros (the cron reminder and monthly digest)
+keep their previous rendering — the format is passed explicitly by the
+caller, never guessed.
+
+### Layout width
+
+`PageShell` wraps the nav and the page content in a **single** container, so
+they cannot drift apart. The canonical width lives in one place
+(`SITE_WIDTH` in `web/src/layouts/PageShell.astro`); a page passes `width`
+only when it deliberately differs (narrow centered auth screens, legal
+prose). Note that `AccountNav` switches to the burger menu below a 42rem
+container, so a page carrying the nav should not go narrower than that.
+
 ## Account security
 
 - Signup requires **email verification**: PocketBase only authenticates
@@ -92,13 +113,23 @@ make logs                 # follow logs
 make stop                 # stop everything
 ```
 
-First run: create the PocketBase superuser (this is the site admin):
+First run: create the PocketBase superuser (this is the site admin). Put the
+local credentials in `.env` as `ADMIN_LOCAL_EMAIL` / `ADMIN_LOCAL_PASSWORD`
+(`.env` is gitignored — never commit them), then:
 
 ```bash
-docker exec didgeridoo-belgium-pocketbase-1 \
-  /pb/pocketbase superuser upsert admin@example.be <password> \
-  --dir /pb/pb_data
+docker compose -f docker-compose.dev.yml exec pocketbase \
+  /pb/pocketbase superuser upsert "$ADMIN_LOCAL_EMAIL" "$ADMIN_LOCAL_PASSWORD"
 ```
+
+The same command resets the password of an existing superuser. Log in at
+http://localhost:3000/admin. `NEWSLETTER_TEST_EMAIL` is the address you use
+for the newsletter's test send.
+
+**Never read `pb_data/*.db` with a host `sqlite3` while the container is
+running**: PocketBase holds it in WAL mode and Docker's file sharing does not
+carry the locks, which yields `disk I/O error (522)` until PocketBase is
+restarted. Query the REST API instead.
 
 The schema (collections, access rules, hooks) is versioned in
 `pb_migrations/` and `pb_hooks/` and applied automatically when
