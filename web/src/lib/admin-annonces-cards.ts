@@ -162,6 +162,56 @@ export function annoncePendingCard(
   return card
 }
 
+export interface LiveRowActions {
+  renew(id: string): Promise<string | null>
+  onChange(): void
+}
+
+// Annonce publiée vue de l'admin : rattrape celles sans auteur, que personne
+// ne peut prolonger depuis l'espace organisateur.
+export function liveAnnonceRow(
+  ann: AnnonceRecord,
+  actions: LiveRowActions,
+): HTMLElement {
+  const row = document.createElement('div')
+  row.className =
+    'flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-stone-900/5'
+
+  const info = document.createElement('div')
+  info.className = 'min-w-0'
+  const title = document.createElement('p')
+  title.className = 'truncate text-[14px] font-semibold text-stone-900'
+  title.textContent = ann.title
+  const meta = document.createElement('p')
+  meta.className = 'mt-0.5 text-[12px] text-stone-500'
+  meta.textContent = [
+    annonceCategoryLabel(ann.category),
+    ann.expires_at ? `en ligne jusqu'au ${fromPbDate(ann.expires_at)}` : '',
+    ann.expand?.author ? '' : 'sans auteur',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  info.append(title, meta)
+
+  const renew = document.createElement('button')
+  renew.type = 'button'
+  renew.className = btn('outline', 'xs')
+  renew.textContent = 'Prolonger 60 jours'
+  renew.addEventListener('click', async () => {
+    renew.disabled = true
+    const err = await actions.renew(ann.id)
+    if (err) {
+      renew.disabled = false
+      inlineError(row, err)
+      return
+    }
+    actions.onChange()
+  })
+
+  row.append(info, renew)
+  return row
+}
+
 export interface ReportedGroup {
   annonce: AnnonceRecord
   count: number

@@ -22,9 +22,11 @@ import ModerationBoard from '../../components/admin/ModerationBoard.astro'
       patchRecord,
       deleteRecord,
     } from '../../lib/admin-api'
+    import { API_BASE } from '../../lib/pb'
     import { pendingCard, compactRow, inlineError } from '../../lib/admin-cards'
     import {
       annoncePendingCard,
+      liveAnnonceRow,
       reportedRow,
       type ReportedGroup,
     } from '../../lib/admin-annonces-cards'
@@ -264,11 +266,67 @@ import ModerationBoard from '../../components/admin/ModerationBoard.astro'
       }
     }
 
+    const annLiveState = document.getElementById(
+      'ann-live-state',
+    ) as HTMLDivElement
+    const annLiveList = document.getElementById(
+      'ann-live-list',
+    ) as HTMLDivElement
+
+    const liveActions = {
+      renew: async (id: string): Promise<string | null> => {
+        const token = session.getToken()
+        if (!token) return 'Session expirée.'
+        try {
+          const res = await fetch(
+            `${API_BASE}/pb/api/annonces/${id}/renouveler`,
+            {
+              method: 'POST',
+              headers: { authorization: token },
+            },
+          )
+          if (!res.ok) return 'Prolongation refusée.'
+          return null
+        } catch {
+          return 'Réseau indisponible.'
+        }
+      },
+      onChange: refreshAll,
+    }
+
+    async function loadAnnoncesLive() {
+      annLiveState.hidden = false
+      annLiveState.textContent = 'Chargement…'
+      annLiveList.replaceChildren()
+      try {
+        const items = await fetchRecords<AnnonceRecord>(
+          session,
+          'annonces',
+          "(status='published')",
+          '-published_at',
+          200,
+          'author',
+        )
+        if (!items) return
+        if (!items.length) {
+          annLiveState.textContent = 'Aucune annonce en ligne.'
+          return
+        }
+        annLiveState.hidden = true
+        for (const ann of items)
+          annLiveList.appendChild(liveAnnonceRow(ann, liveActions))
+      } catch {
+        annLiveState.hidden = false
+        annLiveState.textContent = 'Impossible de charger les annonces.'
+      }
+    }
+
     function refreshAll() {
       loadPending()
       loadPublished()
       loadRejected()
       loadAnnoncesPending()
+      loadAnnoncesLive()
       loadAnnoncesReported()
     }
   </script>

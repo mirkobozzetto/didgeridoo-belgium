@@ -60,7 +60,10 @@ routerAdd(
     const TOTAL_DAYS = 60
     const LOCKED_DAYS = 15
     const record = e.app.findRecordById("annonces", e.request.pathValue("id"))
-    if (record.get("author") !== e.auth.id) {
+    // L'admin prolonge n'importe quand : c'est lui qui rattrape les annonces
+    // sans auteur. L'auteur, lui, attend ses 15 jours en ligne.
+    const isAdmin = e.auth.collection().name === "_superusers"
+    if (!isAdmin && record.get("author") !== e.auth.id) {
       throw new ForbiddenError("Cette annonce ne t'appartient pas")
     }
     if (record.get("status") !== "published") {
@@ -68,7 +71,7 @@ routerAdd(
     }
     const remainingMs =
       new Date(record.get("expires_at")).getTime() - Date.now()
-    if (remainingMs > (TOTAL_DAYS - LOCKED_DAYS) * DAY_MS) {
+    if (!isAdmin && remainingMs > (TOTAL_DAYS - LOCKED_DAYS) * DAY_MS) {
       throw new BadRequestError(
         "Prolongation possible après 15 jours en ligne",
       )
@@ -78,5 +81,5 @@ routerAdd(
     e.app.save(record)
     return e.json(200, { ok: true, expires_at: record.get("expires_at") })
   },
-  $apis.requireAuth("users"),
+  $apis.requireAuth("users", "_superusers"),
 )
