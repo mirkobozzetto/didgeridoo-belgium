@@ -30,6 +30,14 @@ export function annonceCategoryLabel(key: string): string {
   return ANNONCE_CATEGORIES[key] ?? key
 }
 
+// Le champ prix est du texte libre ("à discuter", "gratuit", "350 € / jour").
+// Un nombre seul reçoit l'euro : l'auteur tape 60, la fiche affiche 60 €.
+const BARE_NUMBER = /^\d+([.,]\d+)?$/
+export function formatPrice(price?: string): string {
+  const value = (price ?? '').trim()
+  return BARE_NUMBER.test(value) ? `${value} €` : value
+}
+
 export function annoncePhotoUrl(
   ann: AnnonceRecord,
   photo: string,

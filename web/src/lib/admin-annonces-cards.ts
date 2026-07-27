@@ -6,6 +6,7 @@ import { detailRow, inlineError } from './admin-cards'
 import {
   annonceCategoryLabel,
   annoncePhotoUrl,
+  formatPrice,
   type AnnonceRecord,
 } from './annonces'
 
@@ -75,7 +76,7 @@ export function annoncePendingCard(
 
   const grid = document.createElement('div')
   grid.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2'
-  if (ann.price) grid.appendChild(detailRow('Prix', ann.price))
+  if (ann.price) grid.appendChild(detailRow('Prix', formatPrice(ann.price)))
   if (ann.contact_email)
     grid.appendChild(detailRow('Contact', ann.contact_email))
   body.appendChild(grid)

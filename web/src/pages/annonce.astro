@@ -109,6 +109,7 @@ import { btn } from '../lib/button-styles'
     import {
       annonceCategoryLabel,
       annoncePhotoUrl,
+      formatPrice,
       type AnnonceRecord,
     } from '../lib/annonces'
 
@@ -132,7 +133,7 @@ import { btn } from '../lib/button-styles'
       if (ann.price) {
         const price = document.getElementById('price') as HTMLElement
         price.hidden = false
-        price.textContent = ann.price
+        price.textContent = formatPrice(ann.price)
       }
 
       ;(document.getElementById('description') as HTMLElement).innerHTML =
@@ -144,7 +145,8 @@ import { btn } from '../lib/button-styles'
         img.src = annoncePhotoUrl(ann, photo)
         img.alt = `Photo : ${ann.title}`
         img.loading = 'lazy'
-        img.className = 'max-h-[28rem] w-full object-cover'
+        img.className =
+          'aspect-[3/2] max-h-[24rem] w-full bg-stone-100 object-cover object-center'
         photosEl.appendChild(img)
       }
 

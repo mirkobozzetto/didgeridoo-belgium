@@ -59,6 +59,7 @@ import PageShell from '../layouts/PageShell.astro'
       ANNONCE_CATEGORIES,
       annonceCategoryLabel,
       annonceFirstPhotoUrl,
+      formatPrice,
       type AnnonceRecord,
     } from '../lib/annonces'
     import {
@@ -124,7 +125,7 @@ import PageShell from '../layouts/PageShell.astro'
       if (ann.price) {
         const price = document.createElement('p')
         price.className = 'text-[13.5px] font-semibold text-stone-900'
-        price.textContent = ann.price
+        price.textContent = formatPrice(ann.price)
         body.appendChild(price)
       }
 
