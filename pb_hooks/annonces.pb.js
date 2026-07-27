@@ -31,25 +31,34 @@ onRecordUpdateRequest((e) => {
   e.next()
 }, "annonces")
 
-// La publication pose published_at + expiration à J+45, quel que soit le
+// La publication pose published_at + expiration à J+60, quel que soit le
 // client (admin UI ou API) : la date ne dépend jamais du navigateur.
+// Les durées sont redéclarées dans chaque gestionnaire : Pocketbase les exécute
+// dans un contexte JS isolé, une constante du fichier y serait introuvable.
 onRecordUpdateRequest((e) => {
+  const DAY_MS = 24 * 60 * 60 * 1000
   const wasPublished = e.record.original().get("status") === "published"
   if (e.record.get("status") === "published" && !wasPublished) {
     const now = new Date()
-    const expires = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000)
+    const expires = new Date(now.getTime() + 60 * DAY_MS)
     e.record.set("published_at", now.toISOString())
     e.record.set("expires_at", expires.toISOString())
   }
   e.next()
 }, "annonces")
 
-// Renouvellement par l'auteur : +45 jours sans re-modération. Passe par une
-// route dédiée car une règle PocketBase ne peut pas calculer de date.
+// Renouvellement par l'auteur : repart pour 60 jours sans re-modération. Passe
+// par une route dédiée car une règle PocketBase ne peut pas calculer de date.
+// Ouvert seulement après 15 jours en ligne (ou une fois expirée) : prolonger le
+// premier jour n'aurait aucun sens, et le passage de l'auteur vaut confirmation
+// que l'annonce est toujours d'actualité.
 routerAdd(
   "POST",
   "/api/annonces/{id}/renouveler",
   (e) => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const TOTAL_DAYS = 60
+    const LOCKED_DAYS = 15
     const record = e.app.findRecordById("annonces", e.request.pathValue("id"))
     if (record.get("author") !== e.auth.id) {
       throw new ForbiddenError("Cette annonce ne t'appartient pas")
@@ -57,7 +66,14 @@ routerAdd(
     if (record.get("status") !== "published") {
       throw new BadRequestError("Seule une annonce publiée se renouvelle")
     }
-    const expires = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000)
+    const remainingMs =
+      new Date(record.get("expires_at")).getTime() - Date.now()
+    if (remainingMs > (TOTAL_DAYS - LOCKED_DAYS) * DAY_MS) {
+      throw new BadRequestError(
+        "Prolongation possible après 15 jours en ligne",
+      )
+    }
+    const expires = new Date(Date.now() + TOTAL_DAYS * DAY_MS)
     record.set("expires_at", expires.toISOString())
     e.app.save(record)
     return e.json(200, { ok: true, expires_at: record.get("expires_at") })

@@ -98,7 +98,7 @@ export function annoncePendingCard(
   const approve = document.createElement('button')
   approve.type = 'button'
   approve.className = pillSegment()
-  approve.textContent = 'Publier 45 jours'
+  approve.textContent = 'Publier 60 jours'
 
   const sep = document.createElement('span')
   sep.className = pillSep()

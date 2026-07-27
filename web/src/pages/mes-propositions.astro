@@ -283,9 +283,21 @@ import { btn } from '../lib/button-styles'
           const renew = document.createElement('button')
           renew.type = 'button'
           renew.className = btn('dark', 'xs')
+          // Prolongation ouverte après 15 jours en ligne : avant, le bouton
+          // affiche le décompte plutôt que de promettre une action refusée.
+          const daysLeft = expiresAt
+            ? Math.ceil(
+                (new Date(expiresAt.replace(' ', 'T')).getTime() - Date.now()) /
+                  86400000,
+              )
+            : 0
+          const locked = !expired && daysLeft > 45
+          renew.disabled = locked
           renew.textContent = expired
-            ? 'Renouveler pour 45 jours'
-            : 'Prolonger de 45 jours'
+            ? 'Remettre en ligne 60 jours'
+            : locked
+              ? `Prolongeable dans ${daysLeft - 45} jour${daysLeft - 45 > 1 ? 's' : ''}`
+              : 'Prolonger de 60 jours'
           renew.addEventListener('click', async () => {
             renew.disabled = true
             try {
