@@ -145,8 +145,10 @@ import { btn } from '../lib/button-styles'
         img.src = annoncePhotoUrl(ann, photo)
         img.alt = `Photo : ${ann.title}`
         img.loading = 'lazy'
+        // object-contain sur fond noir : la photo entière reste visible, les
+        // bords comblent le format 3/2 sans jamais rogner le sujet.
         img.className =
-          'aspect-[3/2] max-h-[24rem] w-full bg-stone-100 object-cover object-center'
+          'aspect-[3/2] max-h-[26rem] w-full bg-black object-contain object-center'
         photosEl.appendChild(img)
       }
 
